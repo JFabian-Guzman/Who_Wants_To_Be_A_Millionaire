@@ -12,6 +12,8 @@ from utils.Heart import *
 from utils.Clock import *
 from utils.Checkpoint import *
 from utils.NoDataModal import *
+from utils.LifelineModal import *
+from utils.Button import *
 from utils.PathHandler import *
 import random
 
@@ -31,6 +33,7 @@ class Play(State):
         self.click_handled = False
         self.display_modal = False
         self.display_surrender_modal = False
+        self.display_lifeline_modal = False
         self.active_shield = False
         self.practice_mode = False
         self.animating = False
@@ -63,15 +66,18 @@ class Play(State):
     def set_up_interactive_elements(self):
         for position in self.positions:
             self.interactive_elements.append(Option("", position, self.elements))
-        
+
         self.clock = Clock(self.elements)
         self.score = Score(self.elements, self.score_pos)
         self.checkpoint = Checkpoint()
         self.surrender = Surrender(self.elements, self.event_manager, self.surrender_pos)
         self.modal = ConfirmModal(self.event_manager)
         self.surrender_modal = SurrenderModal(self.event_manager)
+        self.lifeline_modal = LifelineModal(self.event_manager)
         self.interactive_elements.append(self.surrender)
         self.no_data_warning = NoData(self.event_manager)
+        self.lifeline_button = Button(self.elements, self.lifeline_button_pos, self.event_manager, 'btn', 'Lifelines')
+        self.interactive_elements.append(self.lifeline_button)
 
     def set_up_lifelines(self):
         self.shield_lifeline = Lifeline(self.lifeline_pos[0], "shield_lifeline")
@@ -95,11 +101,12 @@ class Play(State):
             (self.width // 2 + 375, self.height // 2 + 200)
         ]
         self.lifeline_pos = [
-            (self.question_rect.centerx , self.question_rect.top + 15), 
-            (self.question_rect.centerx - 75 , self.question_rect.top + 15), 
+            (self.question_rect.centerx , self.question_rect.top + 15),
+            (self.question_rect.centerx - 75 , self.question_rect.top + 15),
             (self.question_rect.centerx + 75 , self.question_rect.top + 15)
         ]
         self.surrender_pos = (self.question_rect.left + 150, self.question_rect.top + 15)
+        self.lifeline_button_pos = (self.width - 200, 50)
         self.score_pos = (self.question_rect.centerx, self.question_rect.bottom - 20)
 
 
@@ -122,6 +129,7 @@ class Play(State):
             self.draw_hearts()
             if self.current_level % 5 == 0 and self.current_level > 0:
                 self.checkpoint.draw()
+            
         else:
             self.no_data_warning.draw()
 
@@ -136,19 +144,23 @@ class Play(State):
 
     def update(self):
         if self.number_questions > 0 and not self.insufficient_levels:
-            self.elements.update() 
-            self.clock.update_time()    
+            self.elements.update()
+            self.clock.update_time()
             if self.display_modal:
                 self.modal.draw()
                 self.modal.update()
             elif self.display_surrender_modal:
                 self.surrender_modal.draw()
                 self.surrender_modal.update()
+            elif self.lifeline_modal.is_open():
+                self.lifeline_modal.draw()
+                self.lifeline_modal.update()
             else:
                 self.update_cursor_state()
                 self.display_options()
                 self.click_option()
                 self.click_lifeline()
+                self.click_lifeline_button()
                 for heart in self.hearts:
                     heart.update()
                 for lifeline in self.lifelines:
@@ -269,6 +281,15 @@ class Play(State):
             self.active_shield = True
         self.lifelines.remove(lifeline)
         self.animating = False
+
+    def click_lifeline_button(self):
+        if pygame.mouse.get_pressed()[0]:
+            if not self.click_handled and not self.animating:
+                if self.lifeline_button.get_rect().collidepoint(pygame.mouse.get_pos()):
+                    self.lifeline_modal.show_modal()
+                    self.click_handled = True
+        else:
+            self.click_handled = False
 
 
     def switch(self):
@@ -462,6 +483,8 @@ class Play(State):
         self.score.update_position(self.score_pos)
         self.surrender_modal.update_position()
         self.modal.update_position()
+        self.lifeline_modal.update_position()
+        self.lifeline_button.update_position(self.lifeline_button_pos)
         self.checkpoint.update_position()
         self.no_data_warning.update_position()
 
